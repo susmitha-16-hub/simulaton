@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Lumina Wave: Visualizing the Invisible</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+
+  <style>
+    :root{
+      --bg0:#05060b;
+      --bg1:#0a0d18;
+      --panel: rgba(18, 20, 30, 0.72);
+      --panel2: rgba(18, 20, 30, 0.55);
+      --text:#e7ecff;
+      --muted:#aeb6d6;
+      --border: rgba(255,255,255,0.10);
+      --accent:#7c5cff;
+      --accent2:#00d2ff;
+      --glow: 0 0 18px rgba(124,92,255,0.35), 0 0 45px rgba(0,210,255,0.18);
+      --shadow: 0 12px 40px rgba(0,0,0,0.45);
+    }
+
+    body.high-contrast{
+      --bg0:#000;
+      --bg1:#000;
+      --panel: #000;
+      --panel2:#000;
+      --text:#fff200;
+      --muted:#fff200;
+      --border:#fff200;
+      --accent:#00ff5a;
+      --accent2:#00ff5a;
+      --glow: 0 0 0 transparent;
+      --shadow: none;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background:
+        radial-gradient(1200px 600px at 20% 0%, rgba(124,92,255,0.16), transparent 60%),
+        radial-gradient(900px 500px at 85% 10%, rgba(0,210,255,0.10), transparent 55%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      min-height:100vh;
+    }
+
+    header{
+      position:sticky;
+      top:0;
+      z-index:10;
+      backdrop-filter: blur(10px);
+      background: linear-gradient(180deg, rgba(10,12,20,0.82), rgba(10,12,20,0.55));
+      border-bottom:1px solid var(--border);
+      padding:14px 18px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:14px;
+    }
+
+    h1{
+      margin:0;
+      font-size:1.15rem;
+      letter-spacing:0.6px;
+      color:var(--text);
+      display:flex;
+      align-items:baseline;
+      gap:10px;
+    }
+    .brand-dot{
+      width:10px;height:10px;border-radius:50%;
+      background: conic-gradient(from 0deg, #ff3d7f, #ffd24a, #52ff9a, #00d2ff, #7c5cff, #ff3d7f);
+      box-shadow: var(--glow);
+      display:inline-block;
+    }
+    #subtitle{
+      display:block;
+      margin-top:3px;
+      color:var(--muted);
+      font-size:0.85rem;
+      letter-spacing:0.2px;
+    }
+
+    .top-controls{ display:flex; gap:10px; align-items:center; }
+    button{
+      border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(124,92,255,0.22), rgba(124,92,255,0.10));
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      box-shadow: var(--shadow);
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+      user-select:none;
+    }
+    button:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,0.22); }
+    button:active{ transform: translateY(0px); }
+
+    main{
+      max-width:1200px;
+      margin:0 auto;
+      padding:18px;
+      display:grid;
+      grid-template-columns: 320px 1fr;
+      gap:18px;
+    }
+
+    .controls-panel{
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius:16px;
+      box-shadow: var(--shadow);
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      overflow:hidden;
+    }
+    .controls-panel:before{
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:0.9;
+    }
+
+    .controls-panel h3{
+      margin:4px 0 6px;
+      font-size:1rem;
+      letter-spacing:0.3px;
+      color:var(--text);
+    }
+
+    .control-group{ display:flex; flex-direction:column; gap:6px; }
+    label{ font-size:0.86rem; color:var(--text); font-weight:600; }
+
+    select{
+      border:1px solid var(--border);
+      background: rgba(0,0,0,0.35);
+      color:var(--text);
+      padding:10px 10px;
+      border-radius:12px;
+      outline:none;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    .tooltip{ font-size:0.78rem; color:var(--muted); line-height:1.25; }
+
+    input[type="range"]{
+      width:100%;
+      appearance:none;
+      height:10px;
+      background: linear-gradient(90deg, rgba(124,92,255,0.25), rgba(0,210,255,0.20));
+      border-radius:999px;
+      outline:none;
+      border:1px solid rgba(255,255,255,0.08);
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      appearance:none;
+      width:18px;height:18px;border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #b7c0ff);
+      border:1px solid rgba(0,0,0,0.35);
+      box-shadow: 0 0 0 6px rgba(124,92,255,0.15), var(--glow);
+      cursor:pointer;
+    }
+
+    .row{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      font-size:0.82rem;
+      color:var(--muted);
+    }
+
+    .btn-row{ display:flex; gap:10px; margin-top:auto; }
+    .secondary{
+      background: rgba(0,0,0,0.25);
+    }
+
+    .vis-area{
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    .canvas-shell{
+      background: radial-gradient(1000px 380px at 50% 35%, rgba(124,92,255,0.15), transparent 60%),
+                  radial-gradient(900px 360px at 70% 35%, rgba(0,210,255,0.10), transparent 55%),
+                  rgba(0,0,0,0.30);
+      border:1px solid var(--border);
+      border-radius:16px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+
+    .canvas-shell:after{
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), transparent 25%);
+      mix-blend-mode: screen;
+      opacity:0.35;
+    }
+
+    canvas{ display:block; width:100%; height:auto; }
+
+    .info-box{
+      background: var(--panel2);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:14px 14px;
+      box-shadow: var(--shadow);
+    }
+    .info-box h4{ margin:0 0 6px; font-size:0.95rem; }
+    .info-box p{ margin:0; color:var(--muted); line-height:1.35; }
+
+    @media (max-width: 860px){
+      main{ grid-template-columns: 1fr; }
+      header{ flex-direction:column; align-items:flex-start; }
+      .top-controls{ width:100%; justify-content:flex-end; }
+    }
+  </style>
+</head>
+
+<body>
+  <header role="banner">
+    <div>
+      <h1><span class="brand-dot"></span> Lumina Wave</h1>
+      <span id="subtitle">Visualizing the Invisible</span>
+    </div>
+    <div class="top-controls">
+      <button id="lang-btn" onclick="toggleLang()" aria-label="Switch Language">EN/ES</button>
+      <button id="contrast-btn" onclick="toggleContrast()" aria-label="Toggle High Contrast">Contrast</button>
+    </div>
+  </header>
+
+  <main role="main">
+    <aside class="controls-panel">
+      <h3 id="lbl-settings">Experiment Settings</h3>
+
+      <div class="control-group">
+        <label for="waveType" id="lbl-type">Wave Type</label>
+        <select id="waveType" onchange="updateParam('type', this.value)" aria-describedby="type-help">
+          <option value="light">Light (Visible Spectrum)</option>
+          <option value="sound">Sound (Acoustic)</option>
+        </select>
+        <span id="type-help" class="tooltip" role="note">
+          Switch between light interference (color) and sound interference (neon pressure waves).
+        </span>
+      </div>
+
+      <div class="control-group">
+        <label for="slitMode" id="lbl-mode">Slit Configuration</label>
+        <select id="slitMode" onchange="updateParam('mode', this.value)" aria-describedby="mode-help">
+          <option value="double">Double Slit</option>
+          <option value="single">Single Slit</option>
+        </select>
+        <span id="mode-help" class="tooltip" role="note">
+          Double slit shows interference fringes; single slit shows diffraction envelope.
+        </span>
+      </div>
+
+      <hr style="width:100%; border:0; border-top:1px solid var(--border); opacity:.8;">
+
+      <div class="control-group">
+        <label for="wavelength" id="lbl-wavelength">Wavelength (λ)</label>
+        <input type="range" id="wavelength" min="380" max="750" value="520"
+               oninput="updateParam('wavelength', this.value)">
+        <div class="row">
+          <span id="wavelength-val">520 nm</span>
+          <span class="tooltip" id="wavelength-tip">Affects color</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="slitWidth" id="lbl-width">Slit Width (a)</label>
+        <input type="range" id="slitWidth" min="10" max="200" value="60"
+               oninput="updateParam('slitWidth', this.value)">
+        <div class="row">
+          <span id="width-val">60 μm</span>
+          <span class="tooltip">Narrower slit → wider spread</span>
+        </div>
+      </div>
+
+      <div class="control-group" id="sep-group">
+        <label for="slitSep" id="lbl-sep">Slit Separation (d)</label>
+        <input type="range" id="slitSep" min="50" max="500" value="160"
+               oninput="updateParam('slitSep', this.value)">
+        <div class="row">
+          <span id="sep-val">160 μm</span>
+          <span class="tooltip" id="sep-tip">Only for double slit</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button onclick="shareConfig()" id="btn-share">Share Config</button>
+        <button onclick="exportLMS()" class="secondary" id="btn-export">Export for LMS</button>
+      </div>
+    </aside>
+
+    <section class="vis-area">
+      <div class="canvas-shell">
+        <div id="p5-canvas-container"></div>
+      </div>
+
+      <div class="info-box" role="region" aria-live="polite">
+        <h4 id="info-title">Physics Insight</h4>
+        <p id="info-desc">Adjust parameters to see diffraction and interference change in real time.</p>
+      </div>
+    </section>
+  </main>
+
+<script>
+/* -------------------- State + i18n -------------------- */
+const state = {
+  wavelength: 520,   // light: nm | sound: Hz (we'll relabel)
+  slitWidth: 60,     // μm
+  slitSep: 160,      // μm
+  mode: 'double',
+  type: 'light',
+  lang: 'en',
+  contrast: false
+};
+
+const dictionary = {
+  en: {
+    subtitle: "Visualizing the Invisible",
+    settings: "Experiment Settings",
+    type: "Wave Type",
+    mode: "Slit Configuration",
+    wlLight: "Wavelength (λ)",
+    wlSound: "Frequency (f)",
+    width: "Slit Width (a)",
+    sep: "Slit Separation (d)",
+    share: "Share Config",
+    export: "Export for LMS",
+    tipColor: "Affects color",
+    tipPitch: "Affects pitch",
+    tipSep: "Only for double slit",
+    infoSingle: "Single-slit diffraction: the slit acts like many wave sources. Narrower slit → wider spread (bigger central maximum).",
+    infoDouble: "Double-slit interference: bright fringes occur where path difference is an integer multiple of λ; dark where it's half-integer."
+  },
+  es: {
+    subtitle: "Visualizando lo Invisible",
+    settings: "Configuración del Experimento",
+    type: "Tipo de Onda",
+    mode: "Configuración de Ranuras",
+    wlLight: "Longitud de Onda (λ)",
+    wlSound: "Frecuencia (f)",
+    width: "Ancho de Ranura (a)",
+    sep: "Separación de Ranuras (d)",
+    share: "Compartir",
+    export: "Exportar para LMS",
+    tipColor: "Afecta el color",
+    tipPitch: "Afecta el tono",
+    tipSep: "Solo para doble ranura",
+    infoSingle: "Difracción (ranura simple): una ranura más angosta produce una dispersión más amplia (máximo central mayor).",
+    infoDouble: "Interferencia (doble ranura): franjas brillantes cuando la diferencia de camino es múltiplo de λ; oscuras para semimúltiplos."
+  }
+};
+
+function initFromURL(){
+  const p = new URLSearchParams(location.search);
+  if(p.has('wavelength')) state.wavelength = +p.get('wavelength');
+  if(p.has('slitWidth')) state.slitWidth = +p.get('slitWidth');
+  if(p.has('slitSep')) state.slitSep = +p.get('slitSep');
+  if(p.has('mode')) state.mode = p.get('mode');
+  if(p.has('type')) state.type = p.get('type');
+  if(p.has('lang')) state.lang = p.get('lang');
+  if(p.has('contrast')) state.contrast = (p.get('contrast') === 'true');
+  document.body.classList.toggle('high-contrast', state.contrast);
+}
+
+function syncURL(){
+  const params = new URLSearchParams({
+    wavelength: state.wavelength,
+    slitWidth: state.slitWidth,
+    slitSep: state.slitSep,
+    mode: state.mode,
+    type: state.type,
+    lang: state.lang,
+    contrast: state.contrast
+  });
+  history.replaceState({}, '', `?${params.toString()}`);
+}
+
+function updateUI(){
+  const t = dictionary[state.lang];
+
+  // Dynamic slider for sound vs light
+  const wl = document.getElementById('wavelength');
+  if(state.type === 'sound'){
+    wl.min = 80; wl.max = 1200; wl.step = 5;
+    if(state.wavelength < 80) state.wavelength = 220;
+    if(state.wavelength > 1200) state.wavelength = 700;
+  } else {
+    wl.min = 380; wl.max = 750; wl.step = 5;
+    if(state.wavelength < 380) state.wavelength = 520;
+    if(state.wavelength > 750) state.wavelength = 650;
+  }
+
+  // Inputs
+  document.getElementById('waveType').value = state.type;
+  document.getElementById('slitMode').value = state.mode;
+  document.getElementById('wavelength').value = state.wavelength;
+  document.getElementById('slitWidth').value = state.slitWidth;
+  document.getElementById('slitSep').value = state.slitSep;
+
+  // Disable sep for single slit
+  const sepGroup = document.getElementById('sep-group');
+  if(state.mode === 'single'){
+    sepGroup.style.opacity = '0.35';
+    sepGroup.style.pointerEvents = 'none';
+  } else {
+    sepGroup.style.opacity = '1';
+    sepGroup.style.pointerEvents = 'auto';
+  }
+
+  // Labels
+  document.getElementById('subtitle').innerText = t.subtitle;
+  document.getElementById('lbl-settings').innerText = t.settings;
+  document.getElementById('lbl-type').innerText = t.type;
+  document.getElementById('lbl-mode').innerText = t.mode;
+  document.getElementById('lbl-wavelength').innerText = (state.type === 'sound') ? t.wlSound : t.wlLight;
+  document.getElementById('lbl-width').innerText = t.width;
+  document.getElementById('lbl-sep').innerText = t.sep;
+  document.getElementById('btn-share').innerText = t.share;
+  document.getElementById('btn-export').innerText = t.export;
+  document.getElementById('sep-tip').innerText = t.tipSep;
+
+  // Values
+  document.getElementById('wavelength-val').innerText =
+    (state.type === 'sound') ? `${state.wavelength} Hz` : `${state.wavelength} nm`;
+  document.getElementById('width-val').innerText = `${state.slitWidth} μm`;
+  document.getElementById('sep-val').innerText = `${state.slitSep} μm`;
+
+  document.getElementById('wavelength-tip').innerText = (state.type === 'sound') ? t.tipPitch : t.tipColor;
+
+  // Insight text
+  document.getElementById('info-desc').innerText =
+    (state.mode === 'single') ? t.infoSingle : t.infoDouble;
+
+  syncURL();
+}
+
+function updateParam(k, v){
+  state[k] = (['wavelength','slitWidth','slitSep'].includes(k)) ? parseFloat(v) : v;
+  updateUI();
+}
+
+function toggleLang(){
+  state.lang = (state.lang === 'en') ? 'es' : 'en';
+  updateUI();
+}
+
+function toggleContrast(){
+  state.contrast = !state.contrast;
+  document.body.classList.toggle('high-contrast', state.contrast);
+  syncURL();
+}
+
+function shareConfig(){
+  navigator.clipboard.writeText(location.href).then(() => alert("Copied shareable URL."));
+}
+
+function exportLMS(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = "lumina_experiment.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* -------------------- Visualization (Attractive + Correct Units) -------------------- */
+
+let intensityArr = [];
+
+function setup(){
+  const container = document.getElementById('p5-canvas-container');
+  const c = createCanvas(container.clientWidth, 440);
+  c.parent('p5-canvas-container');
+  pixelDensity(1);
+  frameRate(60);
+
+  initFromURL();
+  updateUI();
+}
+
+function windowResized(){
+  const container = document.getElementById('p5-canvas-container');
+  resizeCanvas(container.clientWidth, 440);
+}
+
+// Correct sinc handling
+function sinc(x){
+  if (abs(x) < 1e-6) return 1;
+  return sin(x) / x;
+}
+
+function wavelengthToColorNM(wl){
+  // Standard approximate conversion 380–750 nm
+  let r=0,g=0,b=0;
+  if (wl >= 380 && wl < 440) { r = -(wl-440)/(440-380); g = 0; b = 1; }
+  else if (wl < 490) { r = 0; g = (wl-440)/(490-440); b = 1; }
+  else if (wl < 510) { r = 0; g = 1; b = -(wl-510)/(510-490); }
+  else if (wl < 580) { r = (wl-510)/(580-510); g = 1; b = 0; }
+  else if (wl < 645) { r = 1; g = -(wl-645)/(645-580); b = 0; }
+  else if (wl <= 750) { r = 1; g = 0; b = 0; }
+
+  let f = 1.0;
+  if (wl < 420) f = 0.25 + 0.75*(wl-380)/(420-380);
+  else if (wl > 700) f = 0.25 + 0.75*(750-wl)/(750-700);
+
+  // Gamma-ish
+  const gamma = 0.8;
+  r = pow(r*f, gamma);
+  g = pow(g*f, gamma);
+  b = pow(b*f, gamma);
+  return color(255*r, 255*g, 255*b);
+}
+
+// Compute intensity for given theta using consistent μm units
+function computeIntensity(theta, lambdaUm){
+  const a = state.slitWidth;  // μm
+  const d = state.slitSep;    // μm
+
+  const beta = (PI * a * sin(theta)) / lambdaUm;
+  const diffraction = pow(sinc(beta), 2);
+
+  if(state.mode === 'single'){
+    return diffraction;
+  } else {
+    const delta = (2 * PI * d * sin(theta)) / lambdaUm;
+    const interference = pow(cos(delta/2), 2);
+    return diffraction * interference;
+  }
+}
+
+function drawBackdrop(){
+  // Darkroom gradient + faint stars
+  background(0);
+  noStroke();
+  for(let i=0;i<6;i++){
+    const a = 22 - i*3;
+    fill(124,92,255,a);
+    ellipse(width*0.25, height*0.05, 900 - i*120, 600 - i*90);
+    fill(0,210,255,a*0.75);
+    ellipse(width*0.78, height*0.10, 860 - i*110, 560 - i*85);
+  }
+  if(!state.contrast){
+    // subtle speckles
+    fill(255, 18);
+    for(let i=0;i<70;i++){
+      rect((noise(i*3.1, frameCount*0.002)*width),
+           (noise(i*7.7, frameCount*0.002+9)*height),
+           1.2, 1.2);
+    }
+  }
+}
+
+function draw(){
+  const t = millis()/1000;
+
+  drawBackdrop();
+
+  // Layout
+  const pad = 18;
+  const setupTop = 18;
+  const setupBottom = floor(height * 0.72);
+  const graphTop = setupBottom + 12;
+  const graphBottom = height - 18;
+
+  const midY = (setupTop + setupBottom) * 0.5;
+
+  // Choose effective wavelength in μm:
+  // Light: nm → μm
+  // Sound: map frequency to an effective wavelength scale for visualization
+  let lambdaUm;
+  if(state.type === 'light'){
+    lambdaUm = state.wavelength / 1000.0; // nm -> μm
+  } else {
+    // Effective visual wavelength (μm): lower freq -> larger wavelength (more spread)
+    // This is a visualization mapping (not literal meters).
+    const f = state.wavelength;
+    lambdaUm = map(f, 80, 1200, 6.0, 0.6); // μm (visual scale)
+  }
+
+  // Geometry scaling: screen half-width in μm mapped to pixels
+  const L = 90000;                 // μm (screen distance)
+  const screenHalfUm = 14000;      // μm (how wide the "screen" is)
+  const screenYTop = setupTop + 10;
+  const screenYBot = setupBottom - 10;
+
+  // Base colors
+  let baseCol = (state.type === 'light')
+    ? wavelengthToColorNM(state.wavelength)
+    : color(0, 210, 255);
+
+  if(state.contrast){
+    baseCol = color(0,255,90);
+  }
+
+  // Compute intensity array across width
+  intensityArr = new Array(width);
+  let maxI = 0.00001;
+  for(let x=0;x<width;x++){
+    const posUm = map(x, 0, width-1, -screenHalfUm, screenHalfUm);
+    const theta = atan2(posUm, L);
+
+    let I = computeIntensity(theta, lambdaUm);
+
+    // Make it feel alive (purely visual shimmer, small)
+    const shimmer = 0.94 + 0.06*sin(t*2.0 + x*0.03);
+    I *= shimmer;
+
+    intensityArr[x] = I;
+    if(I > maxI) maxI = I;
+  }
+
+  // Normalize + gamma boost for vividness
+  const gamma = 0.32; // smaller -> brighter fringes
+  for(let x=0;x<width;x++){
+    intensityArr[x] = pow(constrain(intensityArr[x]/maxI, 0, 1), gamma);
+  }
+
+  // Draw apparatus hints (slits + beam)
+  drawApparatusHints(setupTop, setupBottom, midY, baseCol, t);
+
+  // Draw fringes with bloom (only in the "screen" area)
+  push();
+  blendMode(ADD);
+
+  for(let x=0;x<width;x++){
+    const I = intensityArr[x];
+
+    // Edge falloff so the sides don't look harsh
+    const edge = exp(-pow((x - width/2) / (width*0.62), 2));
+    const br = I * (0.75 + 0.25*edge);
+
+    const r = red(baseCol) * br;
+    const g = green(baseCol) * br;
+    const b = blue(baseCol) * br;
+
+    // Core line
+    stroke(r, g, b, 220);
+    strokeWeight(1.2);
+    line(x, screenYTop, x, screenYBot);
+
+    // Bloom layers
+    stroke(r, g, b, 42);
+    strokeWeight(6);
+    line(x, screenYTop+2, x, screenYBot-2);
+
+    stroke(r, g, b, 18);
+    strokeWeight(12);
+    line(x, screenYTop+4, x, screenYBot-4);
+  }
+  pop();
+
+  // Screen frame
+  noFill();
+  stroke(state.contrast ? color(255,242,0) : color(255,255,255,80));
+  strokeWeight(1);
+  rect(pad, screenYTop-6, width-2*pad, (screenYBot-screenYTop)+12, 14);
+
+  // Center axis
+  stroke(state.contrast ? color(255,242,0) : color(255,255,255,55));
+  line(width/2, screenYTop-6, width/2, screenYBot+6);
+
+  // Draw intensity graph
+  drawIntensityGraph(graphTop, graphBottom, baseCol);
+
+  // Labels
+  noStroke();
+  fill(state.contrast ? color(255,242,0) : color(230,238,255,200));
+  textSize(12);
+  textAlign(LEFT, TOP);
+  text(`${state.mode === 'single' ? 'Single-Slit Diffraction' : 'Double-Slit Interference'}  •  ${state.type === 'light' ? 'Light' : 'Sound'} Mode`, pad, 10);
+}
+
+function drawApparatusHints(setupTop, setupBottom, midY, baseCol, t){
+  const leftX = 70;
+  const slitH = (setupBottom-setupTop) * 0.34;
+
+  // Laser beam / source glow
+  push();
+  blendMode(ADD);
+  noStroke();
+  const beamCol = state.contrast ? color(0,255,90) : baseCol;
+
+  // Source glow
+  for(let i=0;i<6;i++){
+    fill(red(beamCol), green(beamCol), blue(beamCol), 18 - i*2);
+    ellipse(leftX-25, midY, 140 - i*18, 90 - i*12);
+  }
+
+  // Beam cone
+  fill(red(beamCol), green(beamCol), blue(beamCol), 10);
+  beginShape();
+  vertex(leftX-15, midY);
+  vertex(width*0.55, setupTop+25);
+  vertex(width*0.55, setupBottom-25);
+  endShape(CLOSE);
+
+  pop();
+
+  // Slit plate
+  stroke(state.contrast ? color(255,242,0) : color(255,255,255,85));
+  strokeWeight(2);
+  line(leftX, setupTop+28, leftX, setupBottom-28);
+
+  // Slits
+  noStroke();
+  const slitW = 8;
+  const gap = map(state.slitSep, 50, 500, 12, 52); // pixels only for depiction
+  const y1 = midY - gap/2;
+  const y2 = midY + gap/2;
+
+  fill(0,0,0,220);
+  if(state.mode === 'single'){
+    rect(leftX-1, midY - slitH/2, slitW, slitH, 6);
+  } else {
+    rect(leftX-1, y1 - slitH/2, slitW, slitH, 6);
+    rect(leftX-1, y2 - slitH/2, slitW, slitH, 6);
+  }
+
+  // Sound wavefronts (extra attractive)
+  if(state.type === 'sound' && !state.contrast){
+    push();
+    blendMode(ADD);
+    noFill();
+    const waveCol = color(0, 210, 255);
+    const maxR = min(width, setupBottom-setupTop) * 0.95;
+    const speed = 120; // px/s visual
+    for(let k=0;k<10;k++){
+      const r = (t*speed + k*maxR/10) % maxR;
+      stroke(red(waveCol), green(waveCol), blue(waveCol), 22*(1-k/10));
+      strokeWeight(1.2);
+      const srcYs = (state.mode === 'single') ? [midY] : [y1, y2];
+      for(const sy of srcYs){
+        ellipse(leftX+5, sy, r*2, r*2);
+      }
+    }
+    pop();
+  }
+}
+
+function drawIntensityGraph(topY, botY, baseCol){
+  const h = botY - topY;
+  const padX = 22;
+
+  // Graph background
+  noStroke();
+  fill(0,0,0, state.contrast ? 0 : 90);
+  rect(padX, topY, width-2*padX, h, 14);
+
+  // Axes
+  stroke(state.contrast ? color(255,242,0) : color(255,255,255,60));
+  strokeWeight(1);
+  line(padX+10, botY-10, width-padX-10, botY-10);
+
+  // Curve + fill
+  push();
+  blendMode(ADD);
+
+  // Fill under curve
+  noStroke();
+  const fillCol = state.contrast ? color(0,255,90) : baseCol;
+  beginShape();
+  fill(red(fillCol), green(fillCol), blue(fillCol), 22);
+  vertex(padX+10, botY-10);
+  for(let x=0;x<width;x+=2){
+    const gx = map(x, 0, width-1, padX+10, width-padX-10);
+    const I = intensityArr[x] ?? 0;
+    const gy = map(I, 0, 1, botY-10, topY+12);
+    vertex(gx, gy);
+  }
+  vertex(width-padX-10, botY-10);
+  endShape(CLOSE);
+
+  // Curve glow
+  noFill();
+  stroke(red(fillCol), green(fillCol), blue(fillCol), 170);
+  strokeWeight(1.8);
+  beginShape();
+  for(let x=0;x<width;x+=2){
+    const gx = map(x, 0, width-1, padX+10, width-padX-10);
+    const I = intensityArr[x] ?? 0;
+    const gy = map(I, 0, 1, botY-10, topY+12);
+    vertex(gx, gy);
+  }
+  endShape();
+
+  // outer glow
+  stroke(red(fillCol), green(fillCol), blue(fillCol), 28);
+  strokeWeight(7);
+  beginShape();
+  for(let x=0;x<width;x+=4){
+    const gx = map(x, 0, width-1, padX+10, width-padX-10);
+    const I = intensityArr[x] ?? 0;
+    const gy = map(I, 0, 1, botY-10, topY+12);
+    vertex(gx, gy);
+  }
+  endShape();
+
+  pop();
+
+  // Label
+  noStroke();
+  fill(state.contrast ? color(255,242,0) : color(230,238,255,180));
+  textSize(12);
+  textAlign(LEFT, TOP);
+  text("Intensity profile", padX+14, topY+10);
+}
+
+/* -------------------- Boot -------------------- */
+initFromURL();
+</script>
+</body>
+</html>
